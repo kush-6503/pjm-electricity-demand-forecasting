@@ -1,0 +1,11 @@
+# Leakage-controlled day-ahead retrospective design
+
+**Forecast issue:** 00:00 UTC on calendar day D-1. **Targets:** all 24 UTC hours of day D (D 00:00 through D 23:00), producing 24 predictions as one block. **Lead time:** 24–47 hours at issuance. These UTC-day blocks are **not** PJM's actual local-market day-ahead scheduling convention; the choice intentionally makes DST handling unambiguous.
+
+At issuance, latest assumed observable actual = issue time minus one hour (D-2 23:00 UTC). `last_available_mw` and the 24h/168h rolling means are anchored at that point. Calendar features are computed for the target timestamps and are known in advance. Two- and three-day seasonal lags and same-hour previous-week values are valid at issue time for all target hours. Targets, features and issue timestamps remain UTC; hour/day-of-week/month calendar features use America/New_York timezone, with UTC avoiding duplicate DST hour keys.
+
+**Important modeling limitation:** EIA-930 historical observations downloaded *today* may have been published or corrected later. The retrospective assumes hourly actual values were available promptly before issuance; it is a leakage-controlled temporal design, but not a point-in-time reproducible operational forecast. For strict production point-in-time evaluation, store each API retrieval or source version with its `observed_at` timestamp and exclude unavailable or subsequently revised observations.
+
+Training uses earlier consecutive complete days; model tuning uses a separate chronological validation interval; final test is 28 complete UTC days following it. Hyperparameter selection never uses test labels. All baselines and ML predictions are scored on exactly the same target hours. Missing actuals or lag input on a final test day fail the run rather than silently sliding the holdout earlier. The `legacy-lag24` mode remains solely for comparison with the original portfolio demonstration, and **must not** be described as a day-ahead forecast.
+
+**No operational claims:** model does not use weather forecast vintages, publish-ahead availability, holidays, outages, bidding data, real-time market prices, or grid constraints. Negative electricity demand and improbable extremes are recorded as missing after quality checking, not secretly clipped into plausible measurements.

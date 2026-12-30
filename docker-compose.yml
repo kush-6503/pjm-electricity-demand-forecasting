@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: energy
+      POSTGRES_PASSWORD: energy
+      POSTGRES_DB: energy
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U energy -d energy"]
+      interval: 5s
+      retries: 10
+    volumes:
+      - energy_db:/var/lib/postgresql/data
+  pipeline:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://energy:energy@postgres:5432/energy
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./outputs:/app/outputs
+    command: ["energy-forecast", "--mode", "demo", "--out", "outputs"]
+  dashboard:
+    build: .
+    ports:
+      - "8050:8050"
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    volumes:
+      - ./outputs:/app/outputs:ro
+    command: ["python", "dashboard.py"]
+volumes:
+  energy_db:

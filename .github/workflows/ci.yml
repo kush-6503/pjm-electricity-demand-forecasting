@@ -1,0 +1,82 @@
+name: PJM electricity pipeline verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  unit-and-day-ahead:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -e '.[test]'
+      - run: mkdir -p reports && python -m pytest -q --junitxml=reports/pytest-junit.xml
+      - run: energy-forecast --mode demo --out outputs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-demo-test-evidence
+          path: |
+            reports/pytest-junit.xml
+            outputs/reports/metrics.json
+            outputs/data/predictions.csv
+            outputs/dashboard/forecast.html
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: energy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d energy"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e '.[test]' 'psycopg[binary]>=3.1'
+      - env:
+          POSTGRES_TEST_URL: postgresql+psycopg://postgres:postgres@localhost:5432/energy
+        run: python -m pytest -q tests/test_postgres.py -rs
+      - env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/energy
+        run: energy-forecast --mode demo --out outputs-pg
+  airflow-dag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Airflow using official pinned constraints
+        run: |
+          pip install "apache-airflow==2.10.5" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+          pip install -e .
+      - name: Initialize Airflow metadata database and import DAG
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow
+          AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+          AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+        run: |
+          airflow db migrate
+          airflow dags list
+          airflow dags list-import-errors
+      - name: Execute DAG with explicitly synthetic demo data
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow
+          AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+          AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+          ENERGY_PIPELINE_MODE: demo
+          ENERGY_OUTPUT_DIR: ${{ runner.temp }}/airflow-demo
+        run: airflow dags test pjm_eia_demand_backtest 2026-11-01
