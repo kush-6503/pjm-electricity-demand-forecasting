@@ -71,7 +71,9 @@ docker compose up --build
 
 This runs a synthetic demonstration against a PostgreSQL 16 service plus the Dash frontend; it does **not** mean PostgreSQL was verified in the current build environment. The GitHub Actions `postgres-integration` job runs a real round-trip test and pipeline against PostgreSQL on GitHub runners.
 
-`dags/pjm_pipeline_dag.py` schedules a rolling historical benchmark; real mode requires EIA_API_KEY. CI explicitly sets `ENERGY_PIPELINE_MODE=demo` for a deterministic Airflow smoke run. Airflow execution is pending remote CI verification. See `.github/workflows/ci.yml`.
+`dags/pjm_pipeline_dag.py` schedules a rolling historical benchmark; real mode requires EIA_API_KEY. CI explicitly sets `ENERGY_PIPELINE_MODE=demo` for a deterministic Airflow smoke run. The `airflow-dag` GitHub Actions job imports the DAG and runs it once with that demo data (passed December 2026). See `.github/workflows/ci.yml`.
 
 ## Verification status
-Locally verified: 27 tests pass, 1 PostgreSQL test is skipped without a server, and the real-data backtest reproduces. The Airflow DAG and PostgreSQL service have not been run.
+- Local (December 2026): 27 tests pass, 1 PostgreSQL test is skipped without a server, and the real-data backtest reproduces.
+- GitHub Actions (December 2026): the PostgreSQL round-trip test and pipeline pass, and the Airflow DAG runs once on synthetic demo data.
+- Not verified: a scheduled production run with a live EIA API key, and Docker Compose.
