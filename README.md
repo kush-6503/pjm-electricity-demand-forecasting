@@ -61,7 +61,7 @@ All EIA download failures surface as errors, never as synthetic substitutes. Ins
 
 On UTC date **D-1 at 00:00 UTC**, forecast **all 24 hours of UTC date D** as a batch. The lead times are **24–47 hours**, and all history-derived inputs are known strictly before issue time (subject to historical publication latency assumption). Target calendar metadata can be known in advance. Train/validation/test are strictly chronological, with a final holdout of 28 UTC days and a preceding 14-day validation period. Full details: `docs/day_ahead_design.md`.
 
-For comparison with original project, `--forecast-design legacy-lag24` exposes the older analysis (not a true day-ahead operational design); **the default** is `block-day-ahead`.
+For comparison, `--forecast-design legacy-lag24` exposes the older analysis (not a true day-ahead operational design); **the default** is `block-day-ahead`.
 
 ## PostgreSQL and Airflow
 
@@ -69,7 +69,7 @@ For comparison with original project, `--forecast-design legacy-lag24` exposes t
 docker compose up --build
 ```
 
-This runs a synthetic demonstration against a PostgreSQL 16 service plus the Dash frontend; it does **not** mean PostgreSQL was verified in the current build environment. The GitHub Actions `postgres-integration` job runs a real round-trip test and pipeline against PostgreSQL on GitHub runners.
+This runs a synthetic demonstration against a PostgreSQL 16 service plus the Dash frontend; Docker Compose itself is not verified. The GitHub Actions `postgres-integration` job runs a real round-trip test and pipeline against PostgreSQL on GitHub runners.
 
 `dags/pjm_pipeline_dag.py` schedules a rolling historical benchmark; real mode requires EIA_API_KEY. CI explicitly sets `ENERGY_PIPELINE_MODE=demo` for a deterministic Airflow smoke run. The `airflow-dag` GitHub Actions job imports the DAG and runs it once with that demo data (passed December 2026). See `.github/workflows/ci.yml`.
 
